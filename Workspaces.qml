@@ -371,6 +371,13 @@ BarWidget {
     root.toplevels, root.startTimes, root.windowRanks, root.firstAppByFocus)
 
   function appEntry(app) {
+    // A Proton window reports steam_app_<appid>, which heuristicLookup happily
+    // resolves to the Steam client. Find the game's own desktop entry first.
+    var steamId = WorkspaceIcons.steamAppId(app.appId, app.className)
+    if (steamId)
+      return WorkspaceIcons.steamGameEntry(
+        app.appId, app.className, DesktopEntries.applications.values || [])
+
     var candidates = WorkspaceIcons.appIdCandidates(app.appId, app.className)
     for (var i = 0; i < candidates.length; i++) {
       var entry = DesktopEntries.heuristicLookup(candidates[i])
@@ -391,7 +398,12 @@ BarWidget {
     var entry = root.appEntry(app)
     var library = root.bar && root.bar.shell ? root.bar.shell.appLibrary : null
     var names = []
-    if (entry && entry.icon) names.push(String(entry.icon))
+    // Steam installs game artwork as steam_icon_<appid>, whether or not a
+    // desktop entry names it, and the generic "steam" icon must never win.
+    var steamId = WorkspaceIcons.steamAppId(app.appId, app.className)
+    if (steamId) names.push("steam_icon_" + steamId)
+    if (entry && entry.icon && names.indexOf(String(entry.icon)) === -1)
+      names.push(String(entry.icon))
     names = names.concat(WorkspaceIcons.appIdCandidates(app.appId, app.className))
 
     for (var i = 0; i < names.length; i++) {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "fostik.workspace-icons",
   "name": "Workspace Icons",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Fostik",
   "license": "MIT",
   "description": "Workspace indicators that show the logo of the app that opened on each workspace first",

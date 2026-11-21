@@ -83,6 +83,36 @@ function looseEntry(appId, className, entries) {
   return prefixed
 }
 
+// Proton games name their windows "steam_app_<appid>" (Balatro, for example,
+// reports steam_app_2379780). Looking that class up as an app id matches the
+// Steam client's own desktop entry, so the game would show the Steam logo.
+function steamAppId(appId, className) {
+  var values = [className, appId]
+  for (var i = 0; i < values.length; i++) {
+    var match = /^steam_app_([0-9]+)$/i.exec(String(values[i] || "").trim())
+    if (match) return match[1]
+  }
+  return null
+}
+
+// Steam writes one desktop entry per installed game with
+// Exec=steam steam://rungameid/<appid>. Match by that app id: the window
+// class alone cannot tell two Proton games apart from the Steam client.
+function steamGameEntry(appId, className, entries) {
+  var id = steamAppId(appId, className)
+  if (!id) return null
+  var list = entries || []
+  for (var i = 0; i < list.length; i++) {
+    var entry = list[i]
+    if (!entry || entry.noDisplay) continue
+    var command = entry.command || []
+    var exec = command.join ? command.join(" ") : String(command)
+    if (new RegExp("rungameid/" + id + "(?:\\D|$)", "i").test(exec)) return entry
+    if (new RegExp("(?:^|\\s)-?applaunch[= ]" + id + "(?:\\D|$)", "i").test(exec)) return entry
+  }
+  return null
+}
+
 // Text that reaches the bar's tooltip is Omarchy-owned and rendered as rich
 // text there, so the plugin hands it no markup.
 function plain(text) {

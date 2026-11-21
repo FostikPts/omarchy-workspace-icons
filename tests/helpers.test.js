@@ -51,6 +51,34 @@ check("looseEntry prefix", sandbox.looseEntry("Terraria.bin.x86_64", "Terraria.b
 check("looseEntry exact", sandbox.looseEntry("steam", "steam", entries).icon, "steam")
 check("looseEntry short name ignored", sandbox.looseEntry("qt", "qt", entries), null)
 
+const steamEntries = [
+  { name: "Steam", startupClass: "", noDisplay: 0, icon: "steam",
+    command: ["/usr/bin/steam"] },
+  { name: "Balatro", startupClass: "", noDisplay: 0, icon: "steam_icon_2379780",
+    command: ["steam", "steam://rungameid/2379780"] },
+  { name: "Terraria", startupClass: "", noDisplay: 0, icon: "steam_icon_105600",
+    command: ["steam", "-applaunch", "105600"] },
+  { name: "Hidden Game", startupClass: "", noDisplay: 1, icon: "hidden",
+    command: ["steam", "steam://rungameid/999"] }
+]
+check("steamAppId from Proton class",
+  sandbox.steamAppId("steam_app_2379780", "steam_app_2379780"), "2379780")
+check("steamAppId ignores the client", sandbox.steamAppId("steam", "steam"), null)
+check("steamGameEntry by rungameid",
+  sandbox.steamGameEntry("steam_app_2379780", "steam_app_2379780", steamEntries).name,
+  "Balatro")
+check("steamGameEntry by applaunch",
+  sandbox.steamGameEntry("steam_app_105600", "steam_app_105600", steamEntries).name,
+  "Terraria")
+check("steamGameEntry unknown app",
+  sandbox.steamGameEntry("steam_app_42", "steam_app_42", steamEntries), null)
+check("two Steam games stay separate",
+  sandbox.groupWindows([
+    toplevel({ address: "g1", appId: "steam_app_2379780", pid: 10, workspaceId: 4 }),
+    toplevel({ address: "g2", appId: "steam_app_105600", pid: 11, workspaceId: 4 })
+  ], {}, {}, false)[4].map(a => a.key),
+  ["steam_app_105600", "steam_app_2379780"])
+
 function toplevel({ address, appId, pid, workspaceId, focus = 0, tags = [], parent = null }) {
   return {
     address,

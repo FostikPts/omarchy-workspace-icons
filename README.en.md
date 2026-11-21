@@ -65,6 +65,7 @@ omarchy bar set fostik.workspace-icons firstAppBy "Focused last"
 - **Minimized windows.** Omarchy moves a minimized window to the hidden `special:minimized` workspace and tags it `omarchy-minimized-from-N`. The tag wins over the hidden workspace, so the logo stays put. (Omarchy itself only minimizes on floating workspaces.)
 - **Dialogs.** Transient and child windows are not counted as separate apps; they belong to the window they hang off.
 - **Icons.** The app id is looked up with `DesktopEntries.heuristicLookup`, then the entry icon is resolved through the shell's app-library icon index and `Quickshell.iconPath`. Windows whose class names no desktop entry (a Steam game reports `Terraria.bin.x86_64`, for example) are matched loosely against desktop-entry names, and anything still unresolved gets a round initials badge.
+- **Steam games.** Proton game windows are named `steam_app_<appid>` — Balatro, for instance, reports `steam_app_2379780`. A plain lookup of that id resolves to the **Steam client's** desktop entry, so the plugin first finds the game's own entry by `rungameid/<appid>` in its `Exec` and uses `steam_icon_<appid>`. The bar shows the game's logo, not the client's, and several Steam games on one workspace count as separate apps.
 - **Layout refresh.** The widget keeps the built-in `moduleName: "omarchy.workspaces"` on purpose: Omarchy's layout commands broadcast their refresh to that IPC target. Because the plugin replaces the built-in widget during install, only one of them is on the bar at a time — don't add the built-in Workspaces widget next to this one.
 
 ## Uninstall
@@ -85,7 +86,7 @@ The plugin is three files plus tests:
 - `WorkspaceIcons.js` — pure helpers: `/proc` parsing, minimized-origin tags, window grouping and ordering, desktop-entry matching, text escaping.
 
 ```bash
-node tests/helpers.test.js          # 17 checks, no dependencies
+node tests/helpers.test.js          # 23 checks, no dependencies
 omarchy plugin validate .           # manifest and entry points
 ```
 
