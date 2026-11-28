@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "fostik.workspace-icons",
   "name": "Workspace Icons",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Fostik",
   "license": "MIT",
   "description": "Workspace indicators that show the logo of the app that opened on each workspace first",
@@ -21,7 +21,8 @@
     "defaults": {
       "showNumbers": "On",
       "showAppCount": "On",
-      "firstAppBy": "Launched first"
+      "firstAppBy": "Launched first",
+      "showSyncButton": "On"
     },
     "schema": [
       {
@@ -56,6 +57,17 @@
         ],
         "defaultValue": "Launched first",
         "description": "Pick the app that opened first on the workspace, or the one focused there most recently."
+      },
+      {
+        "key": "showSyncButton",
+        "type": "enum",
+        "label": "Steam icon sync button",
+        "options": [
+          "On",
+          "Off"
+        ],
+        "defaultValue": "On",
+        "description": "Show a refresh button that rebuilds the icon theme cache and rescans Steam icons."
       }
     ]
   },

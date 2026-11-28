@@ -27,6 +27,16 @@ BarWidget {
   // "Focused last" swaps the app the workspace is named after from the one that
   // opened first to the one focused there most recently.
   readonly property bool firstAppByFocus: String(setting("firstAppBy", "Launched first")) === "Focused last"
+  readonly property bool showSyncButton: String(setting("showSyncButton", "On")) !== "Off"
+
+  // Steam can add or replace steam_icon_<appid>.png while the shell is
+  // running. Qt's icon-theme cache and the app library index are built at
+  // startup, so a new name can resolve to a generic icon until they are
+  // refreshed. Keep a direct path index that bypasses both caches.
+  property var steamIcons: ({})
+  property var pendingSteamIcons: ({})
+  property int steamIconVersion: 0
+  property string syncStatus: ""
 
   readonly property var monitor: {
     var window = root.QsWindow.window
@@ -55,6 +65,35 @@ BarWidget {
     onFileChanged: reload()
     onLoaded: root.readBlocks(text())
     onLoadFailed: root.readBlocks("")
+  }
+
+  Process {
+    id: steamIconScan
+    command: ["bash", "-c", root.steamIconScanCommand()]
+    stdout: SplitParser { onRead: function(line) { root.noteSteamIconLine(line) } }
+    onStarted: root.pendingSteamIcons = ({})
+    onExited: {
+      root.steamIcons = root.pendingSteamIcons
+      root.steamIconVersion += 1
+    }
+  }
+
+  Process {
+    id: steamCacheRefresh
+    command: ["bash", "-c", 'gtk-update-icon-cache -f -q "$HOME/.local/share/icons/hicolor" 2>/dev/null; update-desktop-database "$HOME/.local/share/applications" 2>/dev/null; true']
+    onExited: {
+      root.syncStatus = "Steam icons synchronized"
+      var library = root.bar && root.bar.shell ? root.bar.shell.appLibrary : null
+      if (library && library.refreshIcons) library.refreshIcons()
+      if (!steamIconScan.running) steamIconScan.running = true
+    }
+  }
+
+  Timer {
+    id: steamScanDebounce
+    interval: 1500
+    repeat: false
+    onTriggered: if (!steamIconScan.running) steamIconScan.running = true
   }
 
   function blockOf(id) {
@@ -100,6 +139,39 @@ BarWidget {
     ids.sort(function(left, right) { return left - right })
     guests.sort(function(left, right) { return left - right })
     return ids.concat(guests)
+  }
+
+  function steamIconScanCommand() {
+    return [
+      'dirs="$HOME/.icons $HOME/.local/share/icons";',
+      'IFS=:; for d in ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do dirs="$dirs $d/icons"; done; unset IFS;',
+      'for base in $dirs; do',
+      '  [[ -d $base ]] || continue;',
+      '  while IFS= read -r -d "" f; do',
+      '    name="${f##*/}"; id="${name#steam_icon_}"; id="${id%.png}";',
+      '    size="$(basename "$(dirname "$(dirname "$f")")")";',
+      '    printf "%s|%s|%s\\n" "$size" "$id" "$f";',
+      '  done < <(find "$base" -type f -path "*/apps/steam_icon_*.png" -print0 2>/dev/null);',
+      'done'
+    ].join(" ")
+  }
+
+  function noteSteamIconLine(line) {
+    var fields = String(line || "").split("|")
+    if (fields.length < 3) return
+    var id = fields[1]
+    var path = fields.slice(2).join("|")
+    var size = parseInt(fields[0], 10)
+    if (!/^[0-9]+$/.test(id) || path.charAt(0) !== "/" || !isFinite(size)) return
+    var current = root.pendingSteamIcons[id]
+    if (current && Number(current.size) >= size) return
+    root.pendingSteamIcons[id] = { size: size, path: path }
+  }
+
+  function syncSteamIcons() {
+    root.syncStatus = "syncing Steam icons…"
+    if (!steamCacheRefresh.running) steamCacheRefresh.running = true
+    if (!steamIconScan.running) steamIconScan.running = true
   }
 
   function dispatch(expression) {
@@ -352,6 +424,7 @@ BarWidget {
     if (!changed) return
     root.windowRanks = ranks
     root.windowSerial = serial
+    steamScanDebounce.restart()
   }
 
   function seedWindows() {
@@ -365,6 +438,7 @@ BarWidget {
     root.seeded = true
     root.trackNewWindows()
     root.syncProcessViews()
+    if (!steamIconScan.running) steamIconScan.running = true
   }
 
   readonly property var appsByWorkspace: WorkspaceIcons.groupWindows(
@@ -401,7 +475,11 @@ BarWidget {
     // Steam installs game artwork as steam_icon_<appid>, whether or not a
     // desktop entry names it, and the generic "steam" icon must never win.
     var steamId = WorkspaceIcons.steamAppId(app.appId, app.className)
-    if (steamId) names.push("steam_icon_" + steamId)
+    if (steamId) {
+      var found = root.steamIcons[steamId]
+      if (found && found.path) return Util.fileUrl(found.path)
+      names.push("steam_icon_" + steamId)
+    }
     if (entry && entry.icon && names.indexOf(String(entry.icon)) === -1)
       names.push(String(entry.icon))
     names = names.concat(WorkspaceIcons.appIdCandidates(app.appId, app.className))
@@ -451,7 +529,7 @@ BarWidget {
     id: grid
     anchors.fill: parent
     anchors.rightMargin: root.trailingGap
-    columns: root.vertical ? 1 : root.workspaceIds().length
+    columns: root.vertical ? 1 : root.workspaceIds().length + (root.showSyncButton ? 1 : 0)
     columnSpacing: root.vertical ? 0 : Style.space(1)
     rowSpacing: root.vertical ? Style.space(2) : 0
 
@@ -468,7 +546,10 @@ BarWidget {
         readonly property var apps: root.appsByWorkspace[modelData] || []
         readonly property bool occupied: apps.length > 0
         readonly property var firstApp: apps.length > 0 ? apps[0] : null
-        readonly property string iconSource: firstApp ? root.appIconSource(firstApp) : ""
+        readonly property string iconSource: {
+          var syncVersion = root.steamIconVersion
+          return firstApp ? root.appIconSource(firstApp) : ""
+        }
         readonly property bool hasIcon: occupied && iconSource !== ""
         readonly property int number: root.slotOf(modelData) === root.slots ? 0 : root.slotOf(modelData)
 
@@ -573,6 +654,22 @@ BarWidget {
           anchors.bottomMargin: Style.space(1)
         }
       }
+    }
+
+    // Rebuild the caches and rescan Steam icons without restarting the bar.
+    WidgetButton {
+      visible: root.showSyncButton
+      bar: root.bar
+      text: "↻"
+      hasVisualContent: true
+      keepSpace: false
+      horizontalMargin: 0
+      verticalPadding: 0
+      fixedWidth: visible ? Style.space(14) : 0
+      fixedHeight: visible ? root.barSize : 0
+      tooltipText: root.syncStatus || "Sync Steam icons"
+      foreground: Commons.Color.foreground
+      onPressed: root.syncSteamIcons()
     }
   }
 }
