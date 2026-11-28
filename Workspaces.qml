@@ -533,6 +533,22 @@ BarWidget {
     columnSpacing: root.vertical ? 0 : Style.space(1)
     rowSpacing: root.vertical ? Style.space(2) : 0
 
+    // Rebuild the caches and rescan Steam icons without restarting the bar.
+    WidgetButton {
+      visible: root.showSyncButton
+      bar: root.bar
+      text: "↻"
+      hasVisualContent: true
+      keepSpace: false
+      horizontalMargin: 0
+      verticalPadding: 0
+      fixedWidth: visible ? Style.space(14) : 0
+      fixedHeight: visible ? root.barSize : 0
+      tooltipText: root.syncStatus || "Sync Steam icons"
+      foreground: Commons.Color.foreground
+      onPressed: root.syncSteamIcons()
+    }
+
     Repeater {
       model: root.workspaceIds()
 
@@ -654,22 +670,6 @@ BarWidget {
           anchors.bottomMargin: Style.space(1)
         }
       }
-    }
-
-    // Rebuild the caches and rescan Steam icons without restarting the bar.
-    WidgetButton {
-      visible: root.showSyncButton
-      bar: root.bar
-      text: "↻"
-      hasVisualContent: true
-      keepSpace: false
-      horizontalMargin: 0
-      verticalPadding: 0
-      fixedWidth: visible ? Style.space(14) : 0
-      fixedHeight: visible ? root.barSize : 0
-      tooltipText: root.syncStatus || "Sync Steam icons"
-      foreground: Commons.Color.foreground
-      onPressed: root.syncSteamIcons()
     }
   }
 }
